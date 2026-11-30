@@ -94,6 +94,7 @@ def default_protected_paths() -> list[str]:
 class SandboxTool(BaseModel):
     """A named, read-only job from protected base policy."""
     model_config = ConfigDict(extra="forbid")
+    kind: Literal["tool", "review_agent"] = "tool"
     image: str = Field(pattern=r"^[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}$")
     argv: list[str] = Field(min_length=1)
     roles: list[str] = Field(min_length=1)

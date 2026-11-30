@@ -219,3 +219,5 @@ def test_tool_policy_and_handoff_are_controller_owned(inventory, monkeypatch):
     assert receipt["base_sha"] == base
     assert receipt["head_sha"] == results["api"]["result_sha"]
     assert receipt["outcome"] == "passed"
+    handoff = farm.dependency_handoff(farm.repo.get_ticket("join"))
+    assert handoff[0]["tool_receipts"]["check"] == {"call_id": receipt["call_id"], "outcome": "passed"}

@@ -464,11 +464,21 @@ class Workflow:
     def dependency_handoff(self, ticket: TicketRecord) -> list[dict]:
         """Transmit only declared prerequisite identities and immutable results."""
         records = []
+        events = self.events.list_events(ticket.thread_id) if ticket.depends_on else []
         for key in ticket.depends_on:
             parent = self._ticket(key)
             _require(parent.thread_id == ticket.thread_id and parent.status == "done"
                      and bool(parent.result_sha), "Dependency has no completed result")
-            records.append({"producer_ticket": parent.id, "result_sha": parent.result_sha})
+            record = {"producer_ticket": parent.id, "result_sha": parent.result_sha}
+            receipts = {}
+            for event in events:
+                if event.type == "tool_finished":
+                    receipt = json.loads(event.payload_json)
+                    if receipt.get("ticket_id") == key and receipt.get("head_sha") == parent.result_sha:
+                        receipts[receipt["tool"]] = {"call_id": receipt["call_id"], "outcome": receipt["outcome"]}
+            if receipts:
+                record["tool_receipts"] = receipts
+            records.append(record)
         return records
 
     def sandbox_tool(self, thread_id: str, ticket_id: str, name: str) -> dict:
@@ -486,9 +496,13 @@ class Workflow:
             _require(tool is not None and ticket.role in tool.roles, "Tool unavailable for this role")
             call = {"call_id": uuid4().hex, "ticket_id": ticket.id, "tool": name,
                     "role": ticket.role, "base_sha": thread.base_sha, "head_sha": ticket.result_sha}
+            assignment = None
+            if tool.kind == "review_agent":
+                assignment = {**call, "task": ticket.title, "rules": ticket.verifies_rules,
+                              "dependencies": self.dependency_handoff(ticket)}
             self.events.emit(thread.id, "tool_started", call)
         try:
-            outcome = run_tool(self.root, ticket.result_sha, tool)
+            outcome = run_tool(self.root, ticket.result_sha, tool, assignment)
         except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
             self.events.emit(thread.id, "tool_error", {**call, "error": type(error).__name__})
             raise

@@ -45,3 +45,6 @@ def test_isolated_committed_inputs(tmp_path):
     check = 'test "$(cat app/value)" = committed && test ! -e private && test ! -e .git && test "$(id -u)" = 65534'
     assert run_tool(tmp_path, head, spec(image=image, argv=["/bin/sh", "-ec", check])) == "passed"
     assert run_tool(tmp_path, head, spec(image=image, argv=["/bin/false"])) == "failed"
+    agent_check = '/bin/test -n "$THREAD_REVIEW_ASSIGNMENT"'
+    agent = spec(kind="review_agent", image=image, argv=["/bin/sh", "-ec", agent_check])
+    assert run_tool(tmp_path, head, agent, {"ticket_id": "review"}) == "passed"

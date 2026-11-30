@@ -10,7 +10,7 @@ from uuid import uuid4
 from thread_sdlc.config.models import SandboxTool
 
 
-def run_tool(root: Path, revision: str, tool: SandboxTool) -> str:
+def run_tool(root: Path, revision: str, tool: SandboxTool, assignment: dict | None = None) -> str:
     if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", revision):
         raise ValueError("Expected an immutable commit ID")
     podman = shutil.which("podman")
@@ -31,6 +31,15 @@ def run_tool(root: Path, revision: str, tool: SandboxTool) -> str:
         "--entrypoint=/bin/sh", "-i", tool.image, "-ec",
         'mkdir work && cd work && tar -xf - && exec "$@"', "thread-tool", *tool.argv,
     ]
+    if tool.kind == "review_agent":
+        if assignment is None:
+            raise ValueError("Review agent requires a controller-issued assignment")
+        packet = json.dumps(assignment, separators=(",", ":"))
+        if len(packet.encode()) > 16384:
+            raise ValueError("Review assignment exceeds the context budget")
+        argv[argv.index("--entrypoint=/bin/sh"):argv.index("--entrypoint=/bin/sh")] = [
+            "--env", "THREAD_REVIEW_ASSIGNMENT=" + packet,
+        ]
     with subprocess.Popen(["git", "--literal-pathspecs", "archive", "--format=tar", revision,
                            "--", *tool.inputs], cwd=root, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL) as archive:
