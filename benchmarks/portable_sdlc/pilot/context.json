@@ -1,0 +1,118 @@
+{
+  "graph": {
+    "facts": [
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "D",
+        "label": "Dispatch",
+        "aliases": [
+          "shipment"
+        ]
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "BR-17",
+        "label": "Confirm once",
+        "aliases": []
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "API-4",
+        "label": "Confirm operation",
+        "aliases": []
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "DB-2",
+        "label": "Stock ledger",
+        "aliases": []
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "UI-3",
+        "label": "Dispatch detail",
+        "aliases": []
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "id": "TEST-9",
+        "label": "Browser journey",
+        "aliases": []
+      }
+    ],
+    "links": [
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "from": "D",
+        "to": "BR-17",
+        "relation": "governed-by"
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "from": "BR-17",
+        "to": "API-4",
+        "relation": "implemented-by"
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "from": "API-4",
+        "to": "DB-2",
+        "relation": "persists-in"
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "from": "API-4",
+        "to": "UI-3",
+        "relation": "invoked-by"
+      },
+      {
+        "tenant": "demo",
+        "revision": "fixture-v1",
+        "source": "warehouse.md",
+        "status": "observed",
+        "from": "UI-3",
+        "to": "TEST-9",
+        "relation": "verified-by"
+      }
+    ]
+  },
+  "query": {
+    "term": "shipment",
+    "tenant": "demo",
+    "revision": "fixture-v1",
+    "allowed_sources": [
+      "warehouse.md"
+    ],
+    "max_hops": 4
+  }
+}

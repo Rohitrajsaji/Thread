@@ -12,7 +12,7 @@ from uuid import uuid4
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from thread_sdlc.config.loader import load_all
+from thread_sdlc.config.loader import load_all, load_policy_from_git_ref, load_rules_map_from_git_ref
 from thread_sdlc.governance.redactor import redact_text
 from thread_sdlc.state.db import StateDatabase
 from thread_sdlc.state.events import EventLogger
@@ -461,6 +461,55 @@ class Workflow:
                 results[ticket.id] = result
         return {"results": results, "deferred": [ticket.id for ticket in ready[available:]]}
 
+    def dependency_handoff(self, ticket: TicketRecord) -> list[dict]:
+        """Transmit only declared prerequisite identities and immutable results."""
+        records = []
+        events = self.events.list_events(ticket.thread_id) if ticket.depends_on else []
+        for key in ticket.depends_on:
+            parent = self._ticket(key)
+            _require(parent.thread_id == ticket.thread_id and parent.status == "done"
+                     and bool(parent.result_sha), "Dependency has no completed result")
+            record = {"producer_ticket": parent.id, "result_sha": parent.result_sha}
+            receipts = {}
+            for event in events:
+                if event.type == "tool_finished":
+                    receipt = json.loads(event.payload_json)
+                    if receipt.get("ticket_id") == key and receipt.get("head_sha") == parent.result_sha:
+                        receipts[receipt["tool"]] = {"call_id": receipt["call_id"], "outcome": receipt["outcome"]}
+            if receipts:
+                record["tool_receipts"] = receipts
+            records.append(record)
+        return records
+
+    def sandbox_tool(self, thread_id: str, ticket_id: str, name: str) -> dict:
+        from thread_sdlc.workers.sandbox import run_tool
+
+        with self.db.transaction():
+            thread = self._refresh(thread_id)
+            ticket = self._ticket(ticket_id)
+            _require(ticket.thread_id == thread.id and ticket.status == "done"
+                     and bool(ticket.result_sha), "Tool requires a completed ticket from this thread")
+            _require(thread.status in {"Executing", "Verifying", "WaitingDiffApproval"},
+                     "Tool requires an approved execution stage")
+            self._check_documents(thread)
+            tool = load_policy_from_git_ref(self.root, thread.base_sha).sandbox_tools.get(name)
+            _require(tool is not None and ticket.role in tool.roles, "Tool unavailable for this role")
+            call = {"call_id": uuid4().hex, "ticket_id": ticket.id, "tool": name,
+                    "role": ticket.role, "base_sha": thread.base_sha, "head_sha": ticket.result_sha}
+            assignment = None
+            if tool.kind == "review_agent":
+                assignment = {**call, "task": ticket.title, "rules": ticket.verifies_rules,
+                              "dependencies": self.dependency_handoff(ticket)}
+            self.events.emit(thread.id, "tool_started", call)
+        try:
+            outcome = run_tool(self.root, ticket.result_sha, tool, assignment)
+        except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:
+            self.events.emit(thread.id, "tool_error", {**call, "error": type(error).__name__})
+            raise
+        receipt = {**call, "outcome": outcome}
+        self.events.emit(thread.id, "tool_finished", receipt)
+        return receipt
+
     async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str) -> dict:
         with self.db.transaction():
             t = self._refresh(thread_id)
@@ -470,6 +519,16 @@ class Workflow:
             _require(all(self._ticket(dep).status == "done" for dep in ticket.depends_on), "Ticket dependencies are incomplete")
             if ticket.status == "done":
                 return {"status":"completed", "result_sha":ticket.result_sha,"worker_invoked":False}
+            model = load_policy_from_git_ref(self.root, t.base_sha).models_by_role.get(ticket.role)
+            if ticket.verifies_rules:
+                rules = load_rules_map_from_git_ref(self.root, t.base_sha).rules
+                references = [{"rule": key, "tests": rules[key].test_nodeids[:8]}
+                              for key in ticket.verifies_rules[:16] if key in rules]
+                if references:
+                    instructions += "\nMapped acceptance tests:\n" + json.dumps(references)[:4000]
+            handoff = self.dependency_handoff(ticket)
+            if handoff:
+                instructions += "\nCompleted prerequisites (repository references):\n" + json.dumps(handoff)
             bundle = self.bundle
             parallel = bundle.config.features.m3a
             if parallel:
@@ -490,7 +549,7 @@ class Workflow:
         if not parallel and policy.caps.max_workers_per_thread != 1:
             policy = policy.model_copy(update={"caps": policy.caps.model_copy(update={"max_workers_per_thread": 1})})
         manager = WorkerManager(repo_root=self.root, db=self.db, policy=policy, scope=bundle.scope, adapter_factory=self._adapter)
-        result = await manager.dispatch_ticket(thread_id, ticket_id, instructions, base_ref=base,
+        result = await manager.dispatch_ticket(thread_id, ticket_id, instructions, base_ref=base, model=model,
                                                before_reservation=confirm_assignment, parallel=parallel)
         return result.model_dump(mode="json")
 

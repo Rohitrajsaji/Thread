@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "delivery": "plan-only",
+  "authority": "Repository owner records the existing client permissions and CI job names here.",
+  "source_roots": [],
+  "contracts": [],
+  "design_sources": [],
+  "approved_data_class": null,
+  "protected_areas": ["identity", "authorization", "tenant isolation", "database migrations", "build workflows", "policy"],
+  "host_model_selection": "current-approved-model",
+  "checks": {"unit": null, "api": null, "integration": null, "e2e": null},
+  "limits": {"work_items_in_progress": 1, "repair_attempts": 1, "context_tokens_target": 6000}
+}

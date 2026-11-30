@@ -2,6 +2,24 @@
 
 Installable, stack-agnostic, repository-native Agentic SDLC orchestrator for GitHub Copilot Business teams (VS Code Copilot Chat `@thread` + GitHub Copilot SDK/CLI) with a local `127.0.0.1` token-authenticated Approval & Review Web UI.
 
+## Use Thread on a restricted client laptop
+
+Adopt the [portable starter](src/thread_sdlc/compiler/templates/portable) through a normal pull request. It contains only Markdown and JSON. A developer opens the project in the approved assistant and asks for work in ordinary language. Start with “Show me the business rule, API operation and test that govern dispatch confirmation.”
+
+From the maintainer’s machine, export into a staging directory or directly into a checkout:
+
+```sh
+thread export --repo ./client-checkout --dry-run
+thread export --repo ./client-checkout
+thread export --repo ./client-checkout --check
+```
+
+A client with no CLI can import the reviewed files through its Git host. When copying by hand, merge the marked sections into existing instruction files. Review `.thread/portable/project.json` to register permitted source roots, data classification and existing CI jobs. It starts in planning mode. Later exports preserve this project-owned file and text outside the managed Markdown sections.
+
+The portable workflow uses the host’s model and permissions. Existing CI can verify proposed changes and return evidence for the tested revision. Export creates no MCP configuration, executable hooks or CI jobs. Use `thread export` for portable upgrades. Existing runtime installations continue to use `thread init` and `thread compile`. Export into a clean staging directory when preparing a restricted distribution from a runtime-enabled project.
+
+[Architecture and rollout](docs/portable/architecture.md) · [Repository review](docs/portable/repository-review.csv) · [Routing, context and warehouse test pilot](benchmarks/portable_sdlc)
+
 ## Install the CLI
 
 Thread requires Python 3.11 or later. Install directly from GitHub with pip or uv.
@@ -48,6 +66,30 @@ uv pip install --python .venv/bin/python -e ".[copilot]"
 - **Canonical Repository Core (`.thread/`)**: `config.yaml`, `policy.yaml`, `scope.yaml`, `rules-map.yaml`, `constitution.md`
 - **Durable Local State (`.thread-state/`)**: SQLite WAL database (`thread.db`), isolated worktrees (`.thread-state/worktrees/<ticket_id>`), and pre-storage secret-redacted logs (`.thread-state/redacted-logs/`)
 - **Worker Adapters & Permissions**: `CopilotSdkAdapter`, `CopilotCliSubprocessAdapter`, and `MockWorkerAdapter` with fail-closed `RolePolicy` pre-write scope checks (`reviewer_readonly`, path/shell containment) and zero-retry `PausedQuota` handling
+
+## Managed worker tools and handoffs
+
+A completed dependency hands its ticket ID and immutable result commit to each dependent worker. Workers also receive a bounded list of the acceptance test IDs mapped to their ticket at the approved base revision. Existing scope checks, review gates and credit limits still apply.
+
+The trusted controller can run `thread tool THREAD_ID TICKET_ID NAME --repo PATH` after a ticket completes. Set named tools in the protected base revision of `.thread/policy.yaml`. The controller derives the role and input revision from its own ticket records. The caller supplies only a tool name. Configure the optional role-to-model mapping here as well.
+
+```yaml
+models_by_role:
+  backend: client-approved-coding-model
+sandbox_tools:
+  check-api:
+    roles: [backend]
+    image: registry.example.test/qa/python@sha256:<replace-with-64-hex-digest>
+    inputs: [app, tests]
+    argv: [/usr/local/bin/python, -m, pytest, -q, tests]
+    timeout_seconds: 60
+```
+
+Provision the image on a dedicated rootless Linux Podman runner. Its toolchain must include /bin/sh and tar. The broker streams only the listed committed paths into temporary container storage, disables networking, drops capabilities and limits time, memory, processes and CPU. The host records the tool name, job identity, policy revision, candidate commit and outcome. A missing image or runner fails the call. Keep controller credentials, its state database and the Podman socket inaccessible to workers. Reviewed input directories must be suitable for disclosure to the tool. Run an approved kernel, container policy and image supply chain on the runner.
+
+A delegated offline review agent can run its entire process inside the same sandbox. Set `kind: review_agent` on its named tool, select a prebuilt image containing its agent and local model, and set `argv` to the agent entry point. The process receives a size-limited JSON `THREAD_REVIEW_ASSIGNMENT` containing the ticket, rule IDs, dependency commits and call ID. Its exit code returns a verdict. Dependent workers receive the receipt ID and outcome for the matching producer commit. Keep prompts and credentials out of ticket titles. No model endpoint or raw agent-to-agent transcript is required.
+
+Isolation covers these named tool calls. Existing Copilot worker processes and the general verifier still use their configured host. For end-to-end isolation, place those processes on a separately qualified disposable worker or disable them in a restricted deployment. The tool receipt is diagnostic evidence and does not authorize a merge. Design references include [OpenShell](https://github.com/ai-openshell/openshell), [Agent Mesh](https://github.com/google/agentmesh) and [GitHub Agentic Workflows](https://github.com/github/gh-aw).
 
 ## Milestone 3 opt-ins
 

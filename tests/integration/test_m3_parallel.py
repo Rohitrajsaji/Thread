@@ -190,3 +190,34 @@ def test_parallel_workers_pause_at_aggregate_credit_cap(inventory):
     assert not farm.repo.list_running_assignments(thread)
     with pytest.raises(InvalidTransitionError, match="executing thread"):
         asyncio.run(farm.dispatch_ready(thread))
+
+
+def test_tool_policy_and_handoff_are_controller_owned(inventory, monkeypatch):
+    path = inventory / ".thread/policy.yaml"
+    policy = yaml.safe_load(path.read_text())
+    policy["sandbox_tools"] = {"check": {"roles": ["backend"], "inputs": ["app"],
+        "argv": ["/bin/true"], "image": "localhost/test@sha256:" + "a" * 64}}
+    path.write_text(yaml.safe_dump(policy))
+    git(inventory, "add", ".thread/policy.yaml")
+    git(inventory, "commit", "-qm", "Declare backend tool")
+    files = {"api": ("app/api_note.py", "ok"), "ui": ("frontend/banner.txt", "ok"),
+             "join": ("app/join_note.py", "ok")}
+    farm = Farm(inventory, files)
+    thread, base = register(farm, files, dependent=True, roles={"ui": "frontend"})
+    with pytest.raises(InvalidTransitionError, match="completed ticket"):
+        farm.sandbox_tool(thread, "api", "check")
+    results = asyncio.run(farm.dispatch_ready(thread))["results"]
+    assert farm.dependency_handoff(farm.repo.get_ticket("join")) == [
+        {"producer_ticket": key, "result_sha": results[key]["result_sha"]} for key in ("api", "ui")]
+    # A working-tree policy change cannot grant a candidate a new tool role.
+    policy["sandbox_tools"]["check"]["roles"].append("frontend")
+    path.write_text(yaml.safe_dump(policy))
+    monkeypatch.setattr("thread_sdlc.workers.sandbox.run_tool", lambda *args: "passed")
+    with pytest.raises(InvalidTransitionError, match="unavailable"):
+        farm.sandbox_tool(thread, "ui", "check")
+    receipt = farm.sandbox_tool(thread, "api", "check")
+    assert receipt["base_sha"] == base
+    assert receipt["head_sha"] == results["api"]["result_sha"]
+    assert receipt["outcome"] == "passed"
+    handoff = farm.dependency_handoff(farm.repo.get_ticket("join"))
+    assert handoff[0]["tool_receipts"]["check"] == {"call_id": receipt["call_id"], "outcome": "passed"}

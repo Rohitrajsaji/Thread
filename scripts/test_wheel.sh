@@ -41,6 +41,9 @@ wheel=("$scratch/dist"/thread_sdlc-*.whl)
 fixture="$scratch/fixture"
 git init -q -b main "$fixture"
 "$thread" --help
+"$thread" export --repo "$scratch/portable"
+"$thread" export --repo "$scratch/portable" --check
+diff -r "$root/src/thread_sdlc/compiler/templates/portable" "$scratch/portable"
 "$thread" init --repo "$fixture"
 "$thread" compile --check --repo "$fixture"
 

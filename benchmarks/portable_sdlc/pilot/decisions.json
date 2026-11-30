@@ -1,0 +1,14 @@
+{
+ "request": "Prevent a second dispatch confirmation and verify the operator journey",
+ "policy": {"mode":"gateway","remaining_microcredits":5000,"approved":[
+   {"id":"client-build","classifications":["internal"],"region":"client-zone","tiers":["implementation"],"window":16000,"available":true,"input_rate":1,"output_rate":2},
+   {"id":"client-review","classifications":["internal"],"region":"client-zone","tiers":["review","implementation"],"window":32000,"available":true,"input_rate":2,"output_rate":4}]},
+ "task":{"classification":"internal","region":"client-zone","tier":"implementation","input_tokens":2000,"output_limit":1000},
+ "tickets":[
+   {"id":"contract","needs":[],"writes":["contracts"],"locks":["api-contract"]},
+   {"id":"service","needs":["contract"],"writes":["src/api"],"locks":["stock-db"]},
+   {"id":"screen","needs":["contract"],"writes":["src/ui"],"locks":[]},
+   {"id":"ledger","needs":["contract"],"writes":["migrations"],"locks":["stock-db"]},
+   {"id":"e2e","needs":["service","screen","ledger"],"writes":["tests/e2e"],"locks":["test-tenant"]}],
+ "done":["contract"],"worker_limit":2
+}

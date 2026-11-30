@@ -61,6 +61,24 @@ def init_command(repo: Path = typer.Option(Path(".")), dry_run: bool = False):
     typer.echo(apply(repo, initialize=True, preview=dry_run))
 
 
+@app.command("export")
+def export_command(
+    repo: Path = typer.Option(..., "--repo", help="Destination checkout or staging directory."),
+    dry_run: bool = typer.Option(False, help="Preview the portable file changes."),
+    check: bool = typer.Option(False, help="Exit 1 if the portable files need an update."),
+):
+    """Export the install-free repository profile from a maintainer machine."""
+    from thread_sdlc.compiler.engine import apply
+
+    try:
+        patch = apply(repo, portable=True, preview=dry_run or check)
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error), param_hint="--repo") from error
+    typer.echo(patch)
+    if check and patch:
+        raise typer.Exit(1)
+
+
 @app.command("compile")
 def compile_command(repo: Path = typer.Option(Path(".")), check: bool = False):
     """Refresh the generated agent and repository integrations."""
@@ -90,6 +108,18 @@ def mcp_command(repo: Path = typer.Option(Path("."))):
     """Serve the repository tools to VS Code over standard I/O."""
     from thread_sdlc.mcp_server.server import run
     run(repo.resolve())
+
+
+@app.command("tool")
+def tool_command(thread_id: str, ticket_id: str, name: str, repo: Path = typer.Option(Path("."))):
+    """Run a named protected-policy tool against a completed ticket in rootless Podman."""
+    import json
+    from thread_sdlc.orchestrator.engine import Workflow
+
+    receipt = Workflow(repo.resolve()).sandbox_tool(thread_id, ticket_id, name)
+    typer.echo(json.dumps(receipt))
+    if receipt["outcome"] != "passed":
+        raise typer.Exit(1)
 
 
 @app.command("merge")
