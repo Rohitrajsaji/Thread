@@ -1,0 +1,15 @@
+concepts:
+  Dispatch:
+    aliases: [shipment, dispatch confirmation]
+    rules: [BR-17, BR-18]
+    sources: [benchmarks/portable_sdlc/pilot/warehouse.md]
+rules:
+  BR-17:
+    description: Repeated confirmation causes exactly one debit and one audit event.
+    test_nodeids:
+      - benchmarks/portable_sdlc/pilot/test_warehouse.py::WarehouseTest::test_concurrent_confirmation
+      - benchmarks/portable_sdlc/pilot/test_warehouse.py::WarehouseTest::test_browser_repeat_and_reload
+  BR-18:
+    description: Only an authorized actor in the owning tenant can confirm.
+    test_nodeids:
+      - benchmarks/portable_sdlc/pilot/test_warehouse.py::WarehouseTest::test_tenant_scope

@@ -1,3 +1,8 @@
+concepts:
+  Reservation:
+    aliases: [stock reservation, reservations]
+    rules: [BR-INV-01, BR-INV-02]
+    sources: [docs/stories/INV-101.md, contracts/openapi.yaml]
 rules:
   BR-INV-01:
     description: Concurrent reservations respect available stock.

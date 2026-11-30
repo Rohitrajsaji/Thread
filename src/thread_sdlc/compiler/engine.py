@@ -107,13 +107,18 @@ def portable_changes(root: Path) -> dict[Path, tuple[str, str]]:
     templates = Path(__file__).parent / "templates/portable"
     pending = {}
     for name in (
-        "AGENTS.md", ".github/copilot-instructions.md", ".thread/portable/workflow.md",
+        "AGENTS.md", "CLAUDE.md", ".cursor/rules/thread.mdc", ".github/copilot-instructions.md", ".thread/portable/workflow.md",
         ".thread/portable/context.md", ".thread/portable/project.json",
     ):
         target = root / name
         before = _read_target(root, name)
         template = (templates / name).read_text(encoding="utf-8")
-        if name.endswith(".json"):
+        if name.endswith(".mdc"):
+            header, body = template.split(START, 1)
+            if target.exists() and START not in before:
+                raise ValueError(f"Existing Cursor rule at {name} requires manual integration")
+            after = managed(before or header, body.removeprefix("\n").removesuffix(END + "\n"))
+        elif name.endswith(".json"):
             if target.exists():  # The repository owner controls this file after adoption.
                 continue
             after = template

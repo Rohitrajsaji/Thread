@@ -24,7 +24,7 @@ def test_copy_ready_export(tmp_path: Path):
     files = snapshot(target)
     assert files == snapshot(source)
     assert set(files) == {
-        "AGENTS.md", ".github/copilot-instructions.md", ".thread/portable/project.json",
+        "AGENTS.md", "CLAUDE.md", ".cursor/rules/thread.mdc", ".github/copilot-instructions.md", ".thread/portable/project.json",
         ".thread/portable/workflow.md", ".thread/portable/context.md",
     }
     assert runner.invoke(app, [*args, "--check"]).exit_code == 0
