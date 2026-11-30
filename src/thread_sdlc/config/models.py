@@ -216,8 +216,24 @@ class RuleMapping(BaseModel):
     command: str | None = None
 
 
+class DomainConcept(BaseModel):
+    aliases: list[str] = Field(default_factory=list)
+    rules: list[str] = Field(min_length=1)
+    sources: list[str] = Field(default_factory=list)
+
+
 class RulesMap(BaseModel):
     """`.thread/rules-map.yaml` schema."""
+
+    concepts: dict[str, DomainConcept] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_concept_rules(self):
+        for name, concept in self.concepts.items():
+            unknown = set(concept.rules) - self.rules.keys()
+            if unknown:
+                raise ValueError(f"Unknown rules for {name}: {sorted(unknown)}")
+        return self
 
     rules: dict[str, RuleMapping] = Field(default_factory=dict)
 

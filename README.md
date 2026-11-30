@@ -1,6 +1,12 @@
 # Thread (`thread-sdlc`)
 
-Installable, stack-agnostic, repository-native Agentic SDLC orchestrator for GitHub Copilot Business teams (VS Code Copilot Chat `@thread` + GitHub Copilot SDK/CLI) with a local `127.0.0.1` token-authenticated Approval & Review Web UI.
+Thread is a standalone agentic SDLC framework. Developers describe a change in their approved assistant. Thread connects business terms to acceptance rules, coordinates implementation, and presents evidence for human review. The portable profile runs through repository instructions. The managed profile adds persistent orchestration, worker handoffs and review gates.
+
+### Follow one change from request to evidence
+
+Ask “Prevent a shipment from being confirmed twice.” The warehouse example maps *shipment* to the Dispatch concept, follows two business rules and selects three checks: concurrent requests, tenant boundaries and the browser reload journey. CI evaluates the vocabulary lookup, runs the mapped checks against the fixture and retains a JUnit report. This demonstrates retrieval and application behavior. Live agent planning and implementation quality require separate evaluations.
+
+In a managed project with a committed `.thread/rules-map.yaml`, run `thread impact "Explain stock reservations" --repo PATH` to see the source revision, concepts, rules and expected tests. The [inventory map](examples/inventory-app/.thread/rules-map.yaml) shows how to register a project's terms. In a restricted IDE the developer can ask the same question directly in chat and the portable workflow reads the approved map.
 
 ## Use Thread on a restricted client laptop
 

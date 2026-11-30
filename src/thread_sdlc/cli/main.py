@@ -20,6 +20,19 @@ def main_callback() -> None:
     """Thread (thread-sdlc) CLI."""
 
 
+@app.command("impact")
+def impact_command(question: str, repo: Path = typer.Option(Path(".")),
+                   revision: str = typer.Option("HEAD", "--revision")):
+    """Show concepts, requirements and expected tests for a natural-language request."""
+    import json
+    from thread_sdlc.config.loader import load_rules_map_from_git_ref, resolve_base_commit
+    from thread_sdlc.context.impact import impact
+
+    sha = resolve_base_commit(repo, explicit_base_ref=revision)
+    result = impact(question, load_rules_map_from_git_ref(repo, sha))
+    typer.echo(json.dumps({"revision": sha, **result}, indent=2))
+
+
 @app.command("doctor")
 def doctor_command(
     spike: bool = typer.Option(
