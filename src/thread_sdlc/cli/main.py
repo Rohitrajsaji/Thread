@@ -110,6 +110,18 @@ def mcp_command(repo: Path = typer.Option(Path("."))):
     run(repo.resolve())
 
 
+@app.command("tool")
+def tool_command(thread_id: str, ticket_id: str, name: str, repo: Path = typer.Option(Path("."))):
+    """Run a named protected-policy tool against a completed ticket in rootless Podman."""
+    import json
+    from thread_sdlc.orchestrator.engine import Workflow
+
+    receipt = Workflow(repo.resolve()).sandbox_tool(thread_id, ticket_id, name)
+    typer.echo(json.dumps(receipt))
+    if receipt["outcome"] != "passed":
+        raise typer.Exit(1)
+
+
 @app.command("merge")
 def merge_command(ticket_id: str, expected_head: str = typer.Option(...), expected_base: str = typer.Option(...), repo: Path = typer.Option(Path("."))):
     """Human authorization for merging the reviewed commit into its reviewed base."""

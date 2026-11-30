@@ -67,6 +67,28 @@ uv pip install --python .venv/bin/python -e ".[copilot]"
 - **Durable Local State (`.thread-state/`)**: SQLite WAL database (`thread.db`), isolated worktrees (`.thread-state/worktrees/<ticket_id>`), and pre-storage secret-redacted logs (`.thread-state/redacted-logs/`)
 - **Worker Adapters & Permissions**: `CopilotSdkAdapter`, `CopilotCliSubprocessAdapter`, and `MockWorkerAdapter` with fail-closed `RolePolicy` pre-write scope checks (`reviewer_readonly`, path/shell containment) and zero-retry `PausedQuota` handling
 
+## Managed worker tools and handoffs
+
+A completed dependency hands its ticket ID and immutable result commit to each dependent worker. Workers also receive a bounded list of the acceptance test IDs mapped to their ticket at the approved base revision. Existing scope checks, review gates and credit limits still apply.
+
+The trusted controller can run `thread tool THREAD_ID TICKET_ID NAME --repo PATH` after a ticket completes. Set named tools in the protected base revision of `.thread/policy.yaml`. The controller derives the role and input revision from its own ticket records. The caller supplies only a tool name. Configure the optional role-to-model mapping here as well.
+
+```yaml
+models_by_role:
+  backend: client-approved-coding-model
+sandbox_tools:
+  check-api:
+    roles: [backend]
+    image: registry.example.test/qa/python@sha256:<replace-with-64-hex-digest>
+    inputs: [app, tests]
+    argv: [/usr/local/bin/python, -m, pytest, -q, tests]
+    timeout_seconds: 60
+```
+
+Provision the image on a dedicated rootless Linux Podman runner. Its toolchain must include /bin/sh and tar. The broker streams only the listed committed paths into temporary container storage, disables networking, drops capabilities and limits time, memory, processes and CPU. The host records the tool name, job identity, policy revision, candidate commit and outcome. A missing image or runner fails the call. Keep controller credentials, its state database and the Podman socket inaccessible to workers. Reviewed input directories must be suitable for disclosure to the tool. Run an approved kernel, container policy and image supply chain on the runner.
+
+Isolation covers these named tool calls. Existing Copilot worker processes and the general verifier still use their configured host. For end-to-end isolation, place those processes on a separately qualified disposable worker or disable them in a restricted deployment. The tool receipt is diagnostic evidence and does not authorize a merge. Design references include [OpenShell](https://github.com/ai-openshell/openshell), [Agent Mesh](https://github.com/google/agentmesh) and [GitHub Agentic Workflows](https://github.com/github/gh-aw).
+
 ## Milestone 3 opt-ins
 
 The four expansion modules default to off. In an adopted repository, enable the features you want in `.thread/config.yaml`.

@@ -91,10 +91,33 @@ def default_protected_paths() -> list[str]:
     ]
 
 
+class SandboxTool(BaseModel):
+    """A named, read-only job from protected base policy."""
+    model_config = ConfigDict(extra="forbid")
+    image: str = Field(pattern=r"^[a-z0-9][a-z0-9./_:-]*@sha256:[0-9a-f]{64}$")
+    argv: list[str] = Field(min_length=1)
+    roles: list[str] = Field(min_length=1)
+    inputs: list[str] = Field(min_length=1)
+    timeout_seconds: int = Field(default=60, ge=1, le=300)
+
+    @model_validator(mode="after")
+    def validate_inputs(self):
+        import re
+        if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_./-]*", path)
+               or any(part in {"", ".", "..", ".git"} for part in path.split("/"))
+               for path in self.inputs):
+            raise ValueError("Tool inputs must be literal repository-relative paths")
+        if not self.argv[0].startswith("/") or any("\x00" in arg for arg in self.argv):
+            raise ValueError("Tool entry point must be absolute and arguments must be valid")
+        return self
+
+
 class PolicyConfig(BaseModel):
     """`.thread/policy.yaml` schema."""
 
     base_branch: str = "main"
+    models_by_role: dict[str, str] = Field(default_factory=dict)
+    sandbox_tools: dict[str, SandboxTool] = Field(default_factory=dict)
     tracks: TracksConfig = Field(default_factory=TracksConfig)
     protected_paths: list[str] = Field(default_factory=default_protected_paths)
     caps: CapsConfig = Field(default_factory=CapsConfig)

@@ -164,6 +164,8 @@ class CopilotCliSubprocessAdapter(BaseWorkerAdapter):
             "--deny-tool",
             "shell(git push)",
         ]
+        if assignment.model:
+            argv.extend(["--model", assignment.model])
         if assignment.metadata.get("purpose") == "goldfish":
             argv.extend(["--no-custom-instructions", "--disable-builtin-mcps", "--disable-mcp-server", "computer-use"])
         else:
