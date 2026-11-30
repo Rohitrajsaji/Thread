@@ -31,3 +31,17 @@ def test_ambiguous_glossary_abstains():
 def test_missing_requirement_rejected():
     with pytest.raises(ValidationError):
         RulesMap.model_validate({"concepts": {"Dispatch": {"rules": ["missing"]}}})
+
+
+def test_plan_eval_catches_omitted_rules_and_invented_tests():
+    from thread_sdlc.context.impact import evaluate_plan
+
+    mapping = RulesMap.model_validate(yaml.safe_load((PILOT / "rules-map.yaml").read_text()))
+    wrong = evaluate_plan("confirm shipment", mapping, {"BR-17": ["made_up"], "BR-99": []})
+    assert not wrong["passed"]
+    assert wrong["missing_rules"] == ["BR-18"]
+    assert wrong["unexpected_rules"] == ["BR-99"]
+    assert wrong["test_differences"]["BR-17"]["unexpected"] == ["made_up"]
+    approved = {k: v.test_nodeids for k, v in mapping.rules.items()}
+    assert evaluate_plan("confirm shipment", mapping, approved)["passed"]
+    assert not evaluate_plan("payroll", mapping, {})["passed"]

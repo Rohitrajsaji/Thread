@@ -5,6 +5,8 @@ Use the project's language. Keep the default response short. Lead with the answe
 
 For a change request, give the developer one delivery summary: the intended behavior, the affected business rule, the proposed change and the check that would prove it. If the project provides an approved rules map, resolve the user's terms through its concepts and aliases. Cite its source anchors. When a term has competing definitions, ask which applies. Reuse the mapped tests and the client's existing CI. Mark each check as pending until execution evidence exists for the candidate revision. A simple question can finish in chat.
 
+When a managed runner requests a plan evaluation, include the proposed rule IDs and exact test IDs as a JSON object mapping each rule ID to its tests. List additional exploratory tests separately. Keep the evidence status pending until CI has executed the checks.
+
 ## Route
 
 - Explain or locate. Identify the concept and show the smallest set of verified file, symbol and rule references. Finish in chat.

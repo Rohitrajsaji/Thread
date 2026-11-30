@@ -2,6 +2,10 @@
 
 Thread is a standalone agentic SDLC framework. Developers describe a change in their approved assistant. Thread connects business terms to acceptance rules, coordinates implementation, and presents evidence for human review. The portable profile runs through repository instructions. The managed profile adds persistent orchestration, worker handoffs and review gates.
 
+### Evaluate the agent's proposed verification plan
+
+A managed runner can score a plan before dispatch with `thread evaluate-plan "Explain stock reservations" plan.json --revision APPROVED_SHA --repo PATH`. Supply the agent's proposed JSON object mapping rule IDs to lists of test IDs. Thread reports omitted or unexpected rules and incorrect test links. A passing score establishes agreement with the reviewed mapping. Executing those tests still requires CI.
+
 ### Follow one change from request to evidence
 
 Ask “Prevent a shipment from being confirmed twice.” The warehouse example maps *shipment* to the Dispatch concept, follows two business rules and selects three checks: concurrent requests, tenant boundaries and the browser reload journey. CI evaluates the vocabulary lookup, runs the mapped checks against the fixture and retains a JUnit report. This demonstrates retrieval and application behavior. Live agent planning and implementation quality require separate evaluations.
