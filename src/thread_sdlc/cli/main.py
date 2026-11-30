@@ -6,6 +6,7 @@ from pathlib import Path
 
 import typer
 
+from thread_sdlc.cli.flow import flow
 from thread_sdlc.cli.doctor import run_doctor_command
 
 app = typer.Typer(
@@ -13,6 +14,9 @@ app = typer.Typer(
     help="Thread (thread-sdlc) — Repository-native Agentic SDLC orchestrator.",
     no_args_is_help=True,
 )
+
+
+app.add_typer(flow, name="flow")
 
 
 @app.callback()

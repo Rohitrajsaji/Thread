@@ -2,6 +2,20 @@
 
 Thread is a standalone agentic SDLC framework. Developers describe a change in their approved assistant. Thread connects business terms to acceptance rules, coordinates implementation, and presents evidence for human review. The portable profile runs through repository instructions. The managed profile adds persistent orchestration, worker handoffs and review gates.
 
+### Run the engine from Codex, Claude Code, Cursor or Copilot
+
+Install the Python CLI on an approved runner, open the application checkout with a committed base branch, then run:
+
+```sh
+thread flow init --dry-run
+thread flow init
+thread doctor --require-live
+```
+
+Review the generated .thread configuration and assistant instructions, commit them, and open the checkout in your approved assistant with terminal access. Ask it to start a managed Thread run and deliver your feature. The assistant can invoke `thread flow start`, `status`, `plan`, `checkpoint`, `dispatch`, `verify` and `complete`. Keep the returned thread ID for resumption. Use `thread ui` for human review. Re-run `thread flow init` when refreshing this profile. It preserves existing project configuration. Shell integration requires an installed runtime and does not generate an MCP server configuration.
+
+The interactive assistant is the controller client. Dispatched coding workers use the repository's existing Copilot adapter and entitlement. Run the controller and workers only on an approved host with appropriate isolation. Files alone cannot enforce process isolation or separate operator credentials.
+
 ### Evaluate the agent's proposed verification plan
 
 A managed runner can score a plan before dispatch with `thread evaluate-plan "Explain stock reservations" plan.json --revision APPROVED_SHA --repo PATH`. Supply the agent's proposed JSON object mapping rule IDs to lists of test IDs. Thread reports omitted or unexpected rules and incorrect test links. A passing score establishes agreement with the reviewed mapping. Executing those tests still requires CI.
