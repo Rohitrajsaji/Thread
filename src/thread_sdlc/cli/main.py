@@ -61,6 +61,24 @@ def init_command(repo: Path = typer.Option(Path(".")), dry_run: bool = False):
     typer.echo(apply(repo, initialize=True, preview=dry_run))
 
 
+@app.command("export")
+def export_command(
+    repo: Path = typer.Option(..., "--repo", help="Destination checkout or staging directory."),
+    dry_run: bool = typer.Option(False, help="Preview the portable file changes."),
+    check: bool = typer.Option(False, help="Exit 1 if the portable files need an update."),
+):
+    """Export the install-free repository profile from a maintainer machine."""
+    from thread_sdlc.compiler.engine import apply
+
+    try:
+        patch = apply(repo, portable=True, preview=dry_run or check)
+    except (OSError, ValueError) as error:
+        raise typer.BadParameter(str(error), param_hint="--repo") from error
+    typer.echo(patch)
+    if check and patch:
+        raise typer.Exit(1)
+
+
 @app.command("compile")
 def compile_command(repo: Path = typer.Option(Path(".")), check: bool = False):
     """Refresh the generated agent and repository integrations."""

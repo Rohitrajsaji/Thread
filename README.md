@@ -2,6 +2,24 @@
 
 Installable, stack-agnostic, repository-native Agentic SDLC orchestrator for GitHub Copilot Business teams (VS Code Copilot Chat `@thread` + GitHub Copilot SDK/CLI) with a local `127.0.0.1` token-authenticated Approval & Review Web UI.
 
+## Use Thread on a restricted client laptop
+
+Adopt the [portable starter](src/thread_sdlc/compiler/templates/portable) through a normal pull request. It contains only Markdown and JSON. A developer opens the project in the approved assistant and asks for work in ordinary language. Start with “Show me the business rule, API operation and test that govern dispatch confirmation.”
+
+From the maintainer’s machine, export into a staging directory or directly into a checkout:
+
+```sh
+thread export --repo ./client-checkout --dry-run
+thread export --repo ./client-checkout
+thread export --repo ./client-checkout --check
+```
+
+A client with no CLI can import the reviewed files through its Git host. When copying by hand, merge the marked sections into existing instruction files. Review `.thread/portable/project.json` to register permitted source roots, data classification and existing CI jobs. It starts in planning mode. Later exports preserve this project-owned file and text outside the managed Markdown sections.
+
+The portable workflow uses the host’s model and permissions. Existing CI can verify proposed changes and return evidence for the tested revision. Export creates no MCP configuration, executable hooks or CI jobs. Use `thread export` for portable upgrades. Existing runtime installations continue to use `thread init` and `thread compile`. Export into a clean staging directory when preparing a restricted distribution from a runtime-enabled project.
+
+[Architecture and rollout](docs/portable/architecture.md) · [Repository review](docs/portable/repository-review.csv) · [Routing, context and warehouse test pilot](benchmarks/portable_sdlc)
+
 ## Install the CLI
 
 Thread requires Python 3.11 or later. Install directly from GitHub with pip or uv.
