@@ -14,7 +14,7 @@ In a managed project with a committed `.thread/rules-map.yaml`, run `thread impa
 
 ## Use Thread on a restricted client laptop
 
-Adopt the [portable starter](src/thread_sdlc/compiler/templates/portable) through a normal pull request. It contains only Markdown and JSON. A developer opens the project in the approved assistant and asks for work in ordinary language. Start with “Show me the business rule, API operation and test that govern dispatch confirmation.”
+Adopt the [portable starter](src/thread_sdlc/compiler/templates/portable) through a normal pull request. It contains repository instructions and a JSON project profile. The export includes `CLAUDE.md`, `.cursor/rules/thread.mdc`, `AGENTS.md` and `.github/copilot-instructions.md`. For an existing app, ask Thread to trace one critical journey, inspect existing E2E coverage and propose the missing check using the project's test fixtures and CI. A developer opens the project in the approved assistant and asks for work in ordinary language. Start with “Show me the business rule, API operation and test that govern dispatch confirmation.”
 
 From the maintainer’s machine, export into a staging directory or directly into a checkout:
 
