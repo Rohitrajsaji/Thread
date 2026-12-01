@@ -256,6 +256,8 @@ class Workflow:
 
     def _adapter(self, policy):
         kind = self.bundle.config.adapter
+        if kind == "host":
+            raise ValueError("The host adapter requires thread flow submit with a candidate commit")
         if kind == "mock":
             return MockWorkerAdapter(policy)
         if kind == "sdk" or (kind == "auto" and probe_sdk().available):
@@ -510,7 +512,27 @@ class Workflow:
         self.events.emit(thread.id, "tool_finished", receipt)
         return receipt
 
-    async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str) -> dict:
+    def _worker_base(self, t, ticket, parallel):
+        if parallel:
+            _require(ticket.id != "integration", "Reserved integration branch name")
+            return self._combine_head(t, self._parallel_heads(t.id, ticket.depends_on)) if ticket.depends_on else t.base_sha
+        else:
+            completed = [x for x in self.repo.list_tickets(t.id) if x.status == "done"]
+            return self._latest_proposal(t.id).result_sha if completed else t.base_sha
+
+    def host_assignment(self, thread_id: str, ticket_id: str) -> dict:
+        with self.db.transaction():
+            t = self._refresh(thread_id)
+            ticket = self._ticket(ticket_id)
+            _require(self.bundle.config.adapter == "host", "Configure the host adapter first")
+            _require(t.status == "Executing" and ticket.thread_id == t.id, "Execution approval required")
+            self._check_documents(t)
+            _require(all(self._ticket(dep).status == "done" for dep in ticket.depends_on), "Dependencies incomplete")
+            return {"ticket": ticket.model_dump(mode="json"),
+                    "base_sha": self._worker_base(t, ticket, self.bundle.config.features.m3a),
+                    "handoff": self.dependency_handoff(ticket)}
+
+    async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str, *, host_commit: str | None = None) -> dict:
         with self.db.transaction():
             t = self._refresh(thread_id)
             ticket = self._ticket(ticket_id)
@@ -531,12 +553,7 @@ class Workflow:
                 instructions += "\nCompleted prerequisites (repository references):\n" + json.dumps(handoff)
             bundle = self.bundle
             parallel = bundle.config.features.m3a
-            if parallel:
-                _require(ticket.id != "integration", "Reserved integration branch name")
-                base = self._combine_head(t, self._parallel_heads(t.id, ticket.depends_on)) if ticket.depends_on else t.base_sha
-            else:
-                completed = [x for x in self.repo.list_tickets(t.id) if x.status == "done"]
-                base = self._latest_proposal(t.id).result_sha if completed else t.base_sha
+            base = self._worker_base(t, ticket, parallel)
 
         def confirm_assignment() -> None:
             current = self._refresh(thread_id)
@@ -548,7 +565,13 @@ class Workflow:
         policy = bundle.policy
         if not parallel and policy.caps.max_workers_per_thread != 1:
             policy = policy.model_copy(update={"caps": policy.caps.model_copy(update={"max_workers_per_thread": 1})})
-        manager = WorkerManager(repo_root=self.root, db=self.db, policy=policy, scope=bundle.scope, adapter_factory=self._adapter)
+        factory = self._adapter
+        if host_commit is not None:
+            from thread_sdlc.workers.host import HostCommitAdapter
+            _require(bundle.config.adapter == "host", "Host submission requires the host adapter")
+            def factory(role_policy):
+                return HostCommitAdapter(role_policy, host_commit, ticket.paths, base)
+        manager = WorkerManager(repo_root=self.root, db=self.db, policy=policy, scope=bundle.scope, adapter_factory=factory)
         result = await manager.dispatch_ticket(thread_id, ticket_id, instructions, base_ref=base, model=model,
                                                before_reservation=confirm_assignment, parallel=parallel)
         return result.model_dump(mode="json")

@@ -2,6 +2,21 @@
 
 Thread is a standalone agentic SDLC framework. Developers describe a change in their approved assistant. Thread connects business terms to acceptance rules, coordinates implementation, and presents evidence for human review. The portable profile runs through repository instructions. The managed profile adds persistent orchestration, worker handoffs and review gates.
 
+### Run the engine from Codex, Claude Code, Cursor or Copilot
+
+Install the Python CLI on an approved runner, open the application checkout with a committed base branch, then run:
+
+```sh
+thread flow init --dry-run
+thread flow init
+```
+
+Review the generated .thread configuration and assistant instructions, commit them, and open the checkout in your approved assistant with terminal access. Ask it to start a managed Thread run and deliver your feature. The assistant can invoke `thread flow start`, `status`, `plan`, `checkpoint`, `dispatch`, `verify` and `complete`. Keep the returned thread ID for resumption. Use `thread ui` for human review. Re-run `thread flow init` when refreshing this profile. It preserves existing project configuration. Shell integration requires an installed runtime and does not generate an MCP server configuration.
+
+New shell-based installations default to the host adapter. In an existing project, set `adapter: host` in .thread/config.yaml and commit the configuration before starting the run. After the ticket plan and required approvals, run `thread flow assignment THREAD_ID TICKET_ID` to obtain the approved paths and exact base SHA. For local authoring, create a separate checkout with `git worktree add -b feature/TICKET_ID ../work-TICKET_ID BASE_SHA`. On restricted systems use a separately isolated authoring runner. Have the assistant author one commit in a separate checkout or worktree on the exact prerequisite commit. Keep the controller checkout on the approved base. Use explicit repository-relative file paths in the ticket. Import the candidate with `thread flow submit THREAD_ID TICKET_ID FULL_COMMIT_SHA`. The commit must be available in the controller repository. Thread checks parentage, allowed paths and file types and records a new assignment commit for verification and review. Upstream assistant usage is billed by its host. Configure client-side quotas separately. Use an approved isolated authoring environment with no controller credentials. This mode supports regular file changes and leaves human approval in the review service.
+
+For automatic Copilot dispatch, the interactive assistant is the controller client. Dispatched coding workers use the repository's existing Copilot adapter and entitlement. Run the controller and workers only on an approved host with appropriate isolation. Files alone cannot enforce process isolation or separate operator credentials.
+
 ### Evaluate the agent's proposed verification plan
 
 A managed runner can score a plan before dispatch with `thread evaluate-plan "Explain stock reservations" plan.json --revision APPROVED_SHA --repo PATH`. Supply the agent's proposed JSON object mapping rule IDs to lists of test IDs. Thread reports omitted or unexpected rules and incorrect test links. A passing score establishes agreement with the reviewed mapping. Executing those tests still requires CI.

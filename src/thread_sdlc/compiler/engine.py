@@ -168,8 +168,38 @@ def changes(root: Path, *, initialize: bool = False) -> dict[Path, tuple[str, st
     return result
 
 
-def apply(root: Path, *, initialize: bool = False, preview: bool = False, portable: bool = False) -> str:
-    pending = portable_changes(root) if portable else changes(root, initialize=initialize)
+def engine_profile_changes(root: Path) -> dict[Path, tuple[str, str]]:
+    """Initialize the managed engine with shell-based assistant entry points."""
+    root = root.resolve()
+    pending = {}
+    for name, value in configured_files(root).items():
+        before = _read_target(root, name)
+        if not (root / name).exists():
+            if name == ".thread/config.yaml":
+                config = yaml.safe_load(value)
+                config["adapter"] = "host"
+                value = yaml.safe_dump(config, sort_keys=False)
+            pending[root / name] = (before, value)
+
+    instruction = "For governed delivery, use the installed Thread engine from this repository root. Start new work with thread flow start REQUEST or resume with thread flow status THREAD_ID. Read thread flow --help for commands. Follow the track and state returned by the engine. Submit ticket plans, save required checkpoints, wait for human decisions, read thread flow assignment for the host ticket and author one commit on that base in a separate worktree, use thread flow submit for the host adapter or dispatch eligible Copilot tickets, then verify and complete through the engine. Never approve your own work. Use only the client's authorized shell and configured worker. If engine access is unavailable, report the blocker."
+    for name in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".cursor/rules/thread.mdc"):
+        before = _read_target(root, name)
+        initial = before
+        if name.endswith(".mdc"):
+            if (root / name).exists() and START not in before:
+                raise ValueError(f"Existing Cursor rule at {name} requires manual integration")
+            initial = before or "---\ndescription: Thread managed delivery\nalwaysApply: true\n---\n"
+        after = managed(initial, instruction)
+        if before != after:
+            pending[root / name] = (before, after)
+    return pending
+
+
+def apply(root: Path, *, initialize: bool = False, preview: bool = False, portable: bool = False, engine_profile: bool = False) -> str:
+    if engine_profile:
+        pending = engine_profile_changes(root)
+    else:
+        pending = portable_changes(root) if portable else changes(root, initialize=initialize)
     diff = []
     for path, (before, after) in pending.items():
         name = str(path.relative_to(root.resolve()))
