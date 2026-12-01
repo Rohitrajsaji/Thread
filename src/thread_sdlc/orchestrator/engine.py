@@ -256,6 +256,8 @@ class Workflow:
 
     def _adapter(self, policy):
         kind = self.bundle.config.adapter
+        if kind == "host":
+            raise ValueError("The host adapter requires thread flow submit with a candidate commit")
         if kind == "mock":
             return MockWorkerAdapter(policy)
         if kind == "sdk" or (kind == "auto" and probe_sdk().available):
@@ -510,7 +512,7 @@ class Workflow:
         self.events.emit(thread.id, "tool_finished", receipt)
         return receipt
 
-    async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str) -> dict:
+    async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str, *, host_commit: str | None = None) -> dict:
         with self.db.transaction():
             t = self._refresh(thread_id)
             ticket = self._ticket(ticket_id)
@@ -548,7 +550,13 @@ class Workflow:
         policy = bundle.policy
         if not parallel and policy.caps.max_workers_per_thread != 1:
             policy = policy.model_copy(update={"caps": policy.caps.model_copy(update={"max_workers_per_thread": 1})})
-        manager = WorkerManager(repo_root=self.root, db=self.db, policy=policy, scope=bundle.scope, adapter_factory=self._adapter)
+        factory = self._adapter
+        if host_commit is not None:
+            from thread_sdlc.workers.host import HostCommitAdapter
+            _require(bundle.config.adapter == "host", "Host submission requires the host adapter")
+            def factory(role_policy):
+                return HostCommitAdapter(role_policy, host_commit, ticket.paths, base)
+        manager = WorkerManager(repo_root=self.root, db=self.db, policy=policy, scope=bundle.scope, adapter_factory=factory)
         result = await manager.dispatch_ticket(thread_id, ticket_id, instructions, base_ref=base, model=model,
                                                before_reservation=confirm_assignment, parallel=parallel)
         return result.model_dump(mode="json")

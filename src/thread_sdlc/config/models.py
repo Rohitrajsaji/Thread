@@ -31,7 +31,7 @@ class ThreadConfig(BaseModel):
 
     project_name: str
     base_branch: str = "main"
-    adapter: Literal["auto", "sdk", "cli", "mock"] = "auto"
+    adapter: Literal["auto", "sdk", "cli", "mock", "host"] = "auto"
     ui_port: int = Field(default=4242, ge=0, le=65535)
     commands: CommandsConfig = Field(default_factory=CommandsConfig)
     enabled_milestones: list[str] = Field(default_factory=lambda: ["M0", "M1"])

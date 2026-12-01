@@ -65,3 +65,10 @@ def verify(thread_id: str, ticket_id: str = typer.Option(None), repo: Path = typ
 def complete(thread_id: str, repo: Path = typer.Option(Path("."))):
     """Complete a run when its governance checks allow completion."""
     emit(Workflow(repo.resolve()).complete(thread_id))
+
+
+@flow.command()
+def submit(thread_id: str, ticket_id: str, commit: str, repo: Path = typer.Option(Path("."))):
+    """Submit a single assistant-authored commit for a host-adapter ticket."""
+    engine = Workflow(repo.resolve())
+    emit(asyncio.run(engine.dispatch_worker(thread_id, ticket_id, "", host_commit=commit)))
