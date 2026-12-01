@@ -512,6 +512,26 @@ class Workflow:
         self.events.emit(thread.id, "tool_finished", receipt)
         return receipt
 
+    def _worker_base(self, t, ticket, parallel):
+        if parallel:
+            _require(ticket.id != "integration", "Reserved integration branch name")
+            return self._combine_head(t, self._parallel_heads(t.id, ticket.depends_on)) if ticket.depends_on else t.base_sha
+        else:
+            completed = [x for x in self.repo.list_tickets(t.id) if x.status == "done"]
+            return self._latest_proposal(t.id).result_sha if completed else t.base_sha
+
+    def host_assignment(self, thread_id: str, ticket_id: str) -> dict:
+        with self.db.transaction():
+            t = self._refresh(thread_id)
+            ticket = self._ticket(ticket_id)
+            _require(self.bundle.config.adapter == "host", "Configure the host adapter first")
+            _require(t.status == "Executing" and ticket.thread_id == t.id, "Execution approval required")
+            self._check_documents(t)
+            _require(all(self._ticket(dep).status == "done" for dep in ticket.depends_on), "Dependencies incomplete")
+            return {"ticket": ticket.model_dump(mode="json"),
+                    "base_sha": self._worker_base(t, ticket, self.bundle.config.features.m3a),
+                    "handoff": self.dependency_handoff(ticket)}
+
     async def dispatch_worker(self, thread_id: str, ticket_id: str, instructions: str, *, host_commit: str | None = None) -> dict:
         with self.db.transaction():
             t = self._refresh(thread_id)
@@ -533,12 +553,7 @@ class Workflow:
                 instructions += "\nCompleted prerequisites (repository references):\n" + json.dumps(handoff)
             bundle = self.bundle
             parallel = bundle.config.features.m3a
-            if parallel:
-                _require(ticket.id != "integration", "Reserved integration branch name")
-                base = self._combine_head(t, self._parallel_heads(t.id, ticket.depends_on)) if ticket.depends_on else t.base_sha
-            else:
-                completed = [x for x in self.repo.list_tickets(t.id) if x.status == "done"]
-                base = self._latest_proposal(t.id).result_sha if completed else t.base_sha
+            base = self._worker_base(t, ticket, parallel)
 
         def confirm_assignment() -> None:
             current = self._refresh(thread_id)

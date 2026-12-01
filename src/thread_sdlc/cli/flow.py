@@ -72,3 +72,9 @@ def submit(thread_id: str, ticket_id: str, commit: str, repo: Path = typer.Optio
     """Submit a single assistant-authored commit for a host-adapter ticket."""
     engine = Workflow(repo.resolve())
     emit(asyncio.run(engine.dispatch_worker(thread_id, ticket_id, "", host_commit=commit)))
+
+
+@flow.command()
+def assignment(thread_id: str, ticket_id: str, repo: Path = typer.Option(Path("."))):
+    """Get the approved ticket, dependency handoff and exact parent for a host proposal."""
+    emit(Workflow(repo.resolve()).host_assignment(thread_id, ticket_id))

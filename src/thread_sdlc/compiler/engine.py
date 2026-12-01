@@ -175,9 +175,13 @@ def engine_profile_changes(root: Path) -> dict[Path, tuple[str, str]]:
     for name, value in configured_files(root).items():
         before = _read_target(root, name)
         if not (root / name).exists():
+            if name == ".thread/config.yaml":
+                config = yaml.safe_load(value)
+                config["adapter"] = "host"
+                value = yaml.safe_dump(config, sort_keys=False)
             pending[root / name] = (before, value)
 
-    instruction = "For governed delivery, use the installed Thread engine from this repository root. Start new work with thread flow start REQUEST or resume with thread flow status THREAD_ID. Read thread flow --help for commands. Follow the track and state returned by the engine. Submit ticket plans, save required checkpoints, wait for human decisions, use thread flow submit for the host adapter or dispatch eligible Copilot tickets, then verify and complete through the engine. Never approve your own work. Use only the client's authorized shell and configured worker. If engine access is unavailable, report the blocker."
+    instruction = "For governed delivery, use the installed Thread engine from this repository root. Start new work with thread flow start REQUEST or resume with thread flow status THREAD_ID. Read thread flow --help for commands. Follow the track and state returned by the engine. Submit ticket plans, save required checkpoints, wait for human decisions, read thread flow assignment for the host ticket and author one commit on that base in a separate worktree, use thread flow submit for the host adapter or dispatch eligible Copilot tickets, then verify and complete through the engine. Never approve your own work. Use only the client's authorized shell and configured worker. If engine access is unavailable, report the blocker."
     for name in ("AGENTS.md", "CLAUDE.md", ".github/copilot-instructions.md", ".cursor/rules/thread.mdc"):
         before = _read_target(root, name)
         initial = before
